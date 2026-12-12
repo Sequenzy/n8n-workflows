@@ -1,0 +1,101 @@
+{
+  "name": "Celebrate the first project created in PostHog with Sequenzy",
+  "nodes": [
+    {
+      "id": "5636f119-45d5-4774-9a5c-c7da5cdd328e",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {},
+        "path": "sequenzy-posthog-activation"
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a2592409-edc8-46f5-9205-6c63e68b8cf1"
+    },
+    {
+      "id": "1706d211-1327-4f1f-9b99-e535a65725de",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  const p = x.body?.person?.properties; if (x.body?.event?.event === \"first_project_created\" && p?.marketing_opt_in === true) return p.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "3c0507ee-0487-4be8-94e0-1262d01bade6",
+      "name": "Record first_project_created",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "first_project_created",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "accbf58f-3244-47eb-95fc-808d9ab61457",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Celebrate the first project created in PostHog\nSet up a PostHog HTTP webhook for first_project_created with the shared header. Map person.properties.email and boolean marketing_opt_in.\n\nSet a unique Header Auth credential and use HTTPS. Connect the Sequenzy node and create a sequence triggered by **first_project_created**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record first_project_created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

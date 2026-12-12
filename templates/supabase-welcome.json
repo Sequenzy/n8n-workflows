@@ -1,0 +1,101 @@
+{
+  "name": "Welcome opted-in Supabase profiles with Sequenzy",
+  "nodes": [
+    {
+      "id": "37f81eca-a006-40f9-99d7-de39a520a59d",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {},
+        "path": "sequenzy-supabase-welcome"
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a4dabf16-9637-4d01-988d-8f0b1cdb0860"
+    },
+    {
+      "id": "79df743f-718f-46fc-92be-3e263cee9e6c",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  const b = x.body; if (b?.type === \"INSERT\" && b.schema === \"public\" && b.table === \"profiles\" && b.record?.marketing_opt_in === true) return b.record.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "5ccec8c5-e070-4698-99f7-b698129a45f6",
+      "name": "Record profile_created",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "profile_created",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "663f366c-9c41-46c1-934e-e7ceb64633cb",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Welcome opted-in Supabase profiles\nConfigure a Supabase Database Webhook for INSERT on public.profiles. Send the shared header and include email and marketing_opt_in columns.\n\nSet a unique Header Auth credential and use HTTPS. Connect the Sequenzy node and create a sequence triggered by **profile_created**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record profile_created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

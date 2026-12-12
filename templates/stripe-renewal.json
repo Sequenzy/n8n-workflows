@@ -1,0 +1,98 @@
+{
+  "name": "Thank opted-in customers after a Stripe renewal with Sequenzy",
+  "nodes": [
+    {
+      "id": "0c16285e-b6e1-4310-9c30-b46a61969f8b",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.stripeTrigger",
+      "typeVersion": 1,
+      "parameters": {
+        "events": [
+          "invoice.paid"
+        ]
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "b28c5cc7-5fcb-4dfc-9d80-ca0b675c9808"
+    },
+    {
+      "id": "e07fc170-5635-4d36-94e2-78c7db47943a",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  const i = x.data?.object; if (i?.billing_reason === \"subscription_cycle\" && i.metadata?.marketing_opt_in === \"true\") return i.customer_email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "9428c05e-ab96-4e2c-96f0-6e48017c9054",
+      "name": "Record subscription_renewed",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "subscription_renewed",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "516cf076-3874-4982-9ab4-6ec4b6efc472",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Thank opted-in customers after a Stripe renewal\nSet marketing_opt_in to true on the invoice only while the customer consents. First invoices are ignored.\n\nConnect the Sequenzy node and create a sequence triggered by **subscription_renewed**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record subscription_renewed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

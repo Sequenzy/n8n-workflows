@@ -1,0 +1,99 @@
+{
+  "name": "Prepare opted-in Calendly invitees for a demo with Sequenzy",
+  "nodes": [
+    {
+      "id": "003da2fb-3697-40db-9002-6ba8d5570b5b",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.calendlyTrigger",
+      "typeVersion": 2,
+      "parameters": {
+        "scope": "user",
+        "events": [
+          "invitee.created"
+        ]
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "cc1deb0f-7bb6-4c50-9d75-156fd1b31e4b"
+    },
+    {
+      "id": "c2ba64f2-effd-41f2-9a68-e1727b806451",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  const p = x.payload; if (p && !p.old_invitee && p.questions_and_answers?.some(q => q.question === \"Send me demo emails?\" && q.answer === \"Yes\")) return p.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "a7f589ce-5bed-42e1-95eb-f5bc07ef3cb8",
+      "name": "Record demo_booked",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "demo_booked",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "705c1991-c70a-44a6-942a-36eb3ff8202e",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Prepare opted-in Calendly invitees for a demo\nAdd a Yes/No booking question named Send me demo emails? The exact answer Yes is required. Rescheduled meetings are skipped.\n\nConnect the Sequenzy node and create a sequence triggered by **demo_booked**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record demo_booked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

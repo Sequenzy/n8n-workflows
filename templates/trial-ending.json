@@ -1,0 +1,101 @@
+{
+  "name": "Remind opted-in trial users before expiry with Sequenzy",
+  "nodes": [
+    {
+      "id": "357edc67-8e14-4558-9d73-400f9e47ef49",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {},
+        "path": "sequenzy-trial-ending"
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "05c75065-8038-4dfe-97e4-3b4b144b237d"
+    },
+    {
+      "id": "b1028224-f84d-4a40-98d6-268131af3f57",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  const b = x.body; if (b?.plan === \"trial\" && b.days_left === 3 && b.marketing_opt_in === true) return b.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "58301da3-d1d1-4995-9d63-53d39324c691",
+      "name": "Record trial_ending",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "trial_ending",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "81cfdfc0-eceb-441d-96a5-0b306ff871ad",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Remind opted-in trial users before expiry\nCall from a trusted daily job with email, marketing_opt_in (boolean), days_left (number) and plan. Send once per account when three days remain.\n\nSet a unique Header Auth credential and use HTTPS. Connect the Sequenzy node and create a sequence triggered by **trial_ending**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record trial_ending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

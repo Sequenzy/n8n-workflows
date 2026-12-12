@@ -1,0 +1,97 @@
+{
+  "name": "Send a product care sequence after Shopify fulfillment with Sequenzy",
+  "nodes": [
+    {
+      "id": "53cba706-26df-4a48-9afd-1d666a51f2b0",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/fulfilled"
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "955c88d2-5286-4ecf-9e3d-59c3791783fe"
+    },
+    {
+      "id": "aa064e1d-aa60-401d-9671-8e25d706f04c",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  if (x.fulfillment_status === \"fulfilled\" && x.buyer_accepts_marketing === true && !x.cancelled_at) return x.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "b0fa26a5-353a-4f7b-99c6-aa9cb6b2a180",
+      "name": "Record order_fulfilled",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "order_fulfilled",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "a2c71cf6-7b1d-4497-919b-dbdf46e0112c",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Send a product care sequence after Shopify fulfillment\nConnect Shopify. Require a fulfilled order and marketing consent. Configure product care tips in Sequenzy.\n\nConnect the Sequenzy node and create a sequence triggered by **order_fulfilled**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record order_fulfilled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

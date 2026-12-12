@@ -1,0 +1,99 @@
+{
+  "name": "Nurture opted-in Typeform leads with Sequenzy",
+  "nodes": [
+    {
+      "id": "e860a05b-6b4a-4e54-981e-a9d9dd79753a",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.typeformTrigger",
+      "typeVersion": 1.1,
+      "parameters": {
+        "authentication": "accessToken",
+        "formId": "",
+        "simplifyAnswers": false,
+        "onlyAnswers": false
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f22d14d8-6c7f-4819-9881-88c562343097"
+    },
+    {
+      "id": "91df7393-edbe-40b7-9d4d-d3ffec9a247c",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  const a = x.form_response?.answers; if (Array.isArray(a) && a.some(v => v.field?.ref === \"marketing_consent\" && v.boolean === true)) return a.find(v => v.field?.ref === \"email\")?.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "d94a67b4-f1e7-4ee8-9955-f18f276314db",
+      "name": "Record lead_opted_in",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "lead_opted_in",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "d7e65e2e-601c-4504-9372-a1408207ccee",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Nurture opted-in Typeform leads\nSelect a form. Give its email and Yes/No consent questions the references email and marketing_consent. Keep raw answers enabled.\n\nConnect the Sequenzy node and create a sequence triggered by **lead_opted_in**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record lead_opted_in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

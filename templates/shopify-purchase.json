@@ -1,0 +1,97 @@
+{
+  "name": "Start post-purchase education after Shopify payment with Sequenzy",
+  "nodes": [
+    {
+      "id": "c169f1c2-bfc1-41d7-90ac-d62097d8e3b1",
+      "name": "Receive activity",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/paid"
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "441d692f-eb96-4a9f-9667-089544413fc6"
+    },
+    {
+      "id": "a19a80d1-bb0d-400e-9900-3d0e2d4d84ba",
+      "name": "Check consent and email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function address(x) {\n  if (x.buyer_accepts_marketing === true && !x.cancelled_at) return x.email;\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const [i, item] of $input.all().entries()) {\n  const raw = address(item.json);\n  if (typeof raw !== \"string\") continue;\n  const email = raw.trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || seen.has(email)) continue;\n  seen.add(email);\n  output.push({json: {email}, pairedItem: {item: i}});\n}\nreturn output;"
+      },
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "4af70941-55e7-410d-9499-281ce1a84e73",
+      "name": "Record order_paid",
+      "type": "n8n-nodes-sequenzy.sequenzy",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "event",
+        "operation": "trigger",
+        "email": "={{ $json.email }}",
+        "externalId": "",
+        "eventName": "order_paid",
+        "additionalFields": {}
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "24794363-31e2-4a65-9c84-08c5c8cfb84f",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## Start post-purchase education after Shopify payment\nConnect Shopify and select Orders paid. Only buyers accepting email marketing pass.\n\nConnect the Sequenzy node and create a sequence triggered by **order_paid**. Test with your own address before activating. This can create a subscriber and send real email.",
+        "width": 800,
+        "height": 240
+      },
+      "position": [
+        -70,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Receive activity": {
+      "main": [
+        [
+          {
+            "node": "Check consent and email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check consent and email": {
+      "main": [
+        [
+          {
+            "node": "Record order_paid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}
